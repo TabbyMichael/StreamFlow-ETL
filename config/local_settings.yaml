@@ -39,3 +39,14 @@ batch:
     daily_aggregation: "0 1 * * *"  # 1 AM daily
     hourly_reconciliation: "0 * * * *"  # Every hour
     late_data_processing: "30 2 * * *"  # 2:30 AM daily
+
+# Monitoring
+monitoring:
+  prometheus:
+    pushgateway_url: "http://localhost:9091"
+  metrics_prefix: "fintech_pipeline"
+
+# Data Quality
+data_quality:
+  validation_enabled: true
+  anomaly_detection_threshold: 2.5  # Standard deviations
