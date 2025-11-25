@@ -1,0 +1,66 @@
+# Prometheus configuration for Fintech ETL Pipeline
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  # Self monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Stream processor metrics
+  - job_name: 'stream_processor'
+    static_configs:
+      - targets: ['streaming-consumer:8000']
+    scrape_interval: 10s
+
+  # Redpanda metrics
+  - job_name: 'redpanda'
+    static_configs:
+      - targets: ['redpanda:9644']
+    metrics_path: '/public_metrics'
+    scrape_interval: 15s
+
+  # PostgreSQL metrics (if using postgres_exporter)
+  - job_name: 'postgresql'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 30s
+
+  # Prefect metrics
+  - job_name: 'prefect'
+    static_configs:
+      - targets: ['prefect-server:4200']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # System metrics
+  - job_name: 'node'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # - alertmanager:9093
+
+# Alert rules example
+# groups:
+#   - name: etl-alerts
+#     rules:
+#       - alert: HighTransactionFailureRate
+#         expr: rate(fintech_messages_consumed_total{status="failed"}[5m]) / rate(fintech_messages_consumed_total[5m]) > 0.05
+#         for: 1m
+#         labels:
+#           severity: warning
+#         annotations:
+#           summary: "High transaction failure rate detected"
+#           description: "More than 5% of transactions are failing in the last 5 minutes"

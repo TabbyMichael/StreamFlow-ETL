@@ -1,0 +1,160 @@
+{
+  "pipeline_name": "Fintech ETL Hybrid Streaming System",
+  "version": "1.0",
+  "generated_at": "2025-11-23T10:00:00Z",
+  "sources": [
+    {
+      "name": "Transaction Generator",
+      "type": "Synthetic Data Producer",
+      "description": "Generates synthetic fintech payment transactions with 20-50 events/second",
+      "fields": [
+        "transaction_id",
+        "user_id",
+        "timestamp",
+        "currency_from",
+        "currency_to",
+        "exchange_rate",
+        "amount_original",
+        "amount_converted",
+        "payment_method",
+        "status",
+        "country"
+      ]
+    }
+  ],
+  "transformations": [
+    {
+      "name": "Stream Processor",
+      "type": "Real-time Consumer",
+      "description": "Faust consumer with idempotency, schema validation, and DLQ support",
+      "input": "Redpanda Kafka Topic",
+      "output": "PostgreSQL Raw Events Table",
+      "technologies": ["Faust", "Kafka-Python", "PostgreSQL", "JSON Schema"]
+    },
+    {
+      "name": "Batch Aggregation",
+      "type": "Daily ETL Job",
+      "description": "Prefect flow for daily transaction aggregation and metrics calculation",
+      "input": "Curated Transactions Table",
+      "output": "Daily Metrics Table",
+      "technologies": ["Prefect", "Pandas", "PostgreSQL"]
+    },
+    {
+      "name": "Hourly Reconciliation",
+      "type": "Reconciliation Job",
+      "description": "Prefect flow for hourly data consistency checks between layers",
+      "input": "Raw Events and Curated Transactions Tables",
+      "output": "Audit Log",
+      "technologies": ["Prefect", "PostgreSQL"]
+    },
+    {
+      "name": "Late Data Handler",
+      "type": "Backfill Job",
+      "description": "Prefect flow for processing late-arriving data",
+      "input": "Raw Events Table",
+      "output": "Curated Transactions Table",
+      "technologies": ["Prefect", "PostgreSQL"]
+    }
+  ],
+  "destinations": [
+    {
+      "name": "Raw Events Table",
+      "type": "Staging Database",
+      "description": "Landing table for raw streaming events with idempotency support",
+      "schema": "warehouse/schema/create_tables.sql",
+      "technologies": ["PostgreSQL"]
+    },
+    {
+      "name": "Curated Transactions Table",
+      "type": "Business Layer",
+      "description": "Processed transactions with business logic applied",
+      "schema": "warehouse/schema/create_tables.sql",
+      "technologies": ["PostgreSQL"]
+    },
+    {
+      "name": "Daily Metrics Table",
+      "type": "Aggregation Layer",
+      "description": "Daily aggregated metrics for reporting and analysis",
+      "schema": "warehouse/schema/create_tables.sql",
+      "technologies": ["PostgreSQL"]
+    },
+    {
+      "name": "Fraud Signals Table",
+      "type": "Analytics Layer",
+      "description": "Detected fraud patterns and signals",
+      "schema": "warehouse/schema/create_tables.sql",
+      "technologies": ["PostgreSQL"]
+    }
+  ],
+  "quality_checks": [
+    {
+      "name": "Schema Validation",
+      "type": "Data Quality",
+      "description": "JSON Schema validation for transaction data (v1 and v2)",
+      "implementation": "data_quality/expectations/transaction_schema_expectation.py",
+      "technologies": ["JSON Schema", "Great Expectations"]
+    },
+    {
+      "name": "Anomaly Detection",
+      "type": "Data Quality",
+      "description": "Statistical anomaly detection for fraud prevention",
+      "implementation": "data_quality/expectations/anomaly_detection.py",
+      "technologies": ["Pandas", "NumPy", "Statistics"]
+    }
+  ],
+  "monitoring": [
+    {
+      "name": "Prometheus Metrics",
+      "type": "Observability",
+      "description": "System and business metrics collection",
+      "implementation": "monitoring/prometheus/prometheus.yml",
+      "technologies": ["Prometheus"]
+    },
+    {
+      "name": "Grafana Dashboard",
+      "type": "Visualization",
+      "description": "Operational dashboards for pipeline monitoring",
+      "implementation": "monitoring/grafana/dashboards/pipeline_metrics.json",
+      "technologies": ["Grafana"]
+    },
+    {
+      "name": "Streamlit Dashboard",
+      "type": "Visualization",
+      "description": "Custom data visualization and reporting",
+      "implementation": "dashboard/app.py",
+      "technologies": ["Streamlit"]
+    }
+  ],
+  "lineage_flows": [
+    {
+      "source": "Transaction Generator",
+      "destination": "Redpanda Kafka Topic",
+      "transformation": "Direct Streaming"
+    },
+    {
+      "source": "Redpanda Kafka Topic",
+      "destination": "Raw Events Table",
+      "transformation": "Stream Processor"
+    },
+    {
+      "source": "Raw Events Table",
+      "destination": "Curated Transactions Table",
+      "transformation": "Stream Processor & Late Data Handler"
+    },
+    {
+      "source": "Curated Transactions Table",
+      "destination": "Daily Metrics Table",
+      "transformation": "Batch Aggregation"
+    },
+    {
+      "source": "Raw Events Table & Curated Transactions Table",
+      "destination": "Audit Log",
+      "transformation": "Hourly Reconciliation"
+    },
+    {
+      "source": "Curated Transactions Table",
+      "destination": "Fraud Signals Table",
+      "transformation": "Anomaly Detection"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+version: '3.8'
+
+services:
+  # Test runner service
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    container_name: fintech-test-runner
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - fintech-network
+
+  # Development environment for the ETL pipeline
+  fintech-etl-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fintech-etl-dev
+    ports:
+      - "8501:8501"  # Streamlit dashboard
+      - "8000:8000"  # Prometheus metrics
+      - "4200:4200"  # Prefect server
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - postgres
+      - redpanda
+      - test-runner
+    networks:
+      - fintech-network
+
+  # PostgreSQL for data storage
+  postgres:
+    image: postgres:15
+    container_name: fintech-postgres
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: warehouse
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./warehouse/schema/create_tables.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - fintech-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d warehouse"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redpanda for Kafka
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v23.1.13
+    container_name: fintech-redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp 1
+      - --memory 1G
+      - --reserve-memory 0M
+      - --kafka-addr PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr PLAINTEXT://redpanda:9092
+    ports:
+      - "9092:9092"
+      - "9644:9644"  # Admin API
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    networks:
+      - fintech-network
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster info"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prefect server for workflow orchestration
+  prefect-server:
+    image: prefecthq/prefect:2-python3.11
+    container_name: fintech-prefect-server
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://demo:demo@postgres:5432/prefect
+      PREFECT_SERVER_API_HOST: 0.0.0.0
+      PREFECT_UI_ENABLED: "True"
+    ports:
+      - "4200:4200"
+    command: >
+      bash -c "
+        pip install prefect[postgresql] &&
+        prefect server database upgrade &&
+        prefect server start --host 0.0.0.0
+      "
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fintech-network
+
+networks:
+  fintech-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redpanda-data:

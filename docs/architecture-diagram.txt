@@ -1,0 +1,95 @@
+Fintech ETL Hybrid Streaming System Architecture
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              DATA GENERATION                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌────────────────────┐                                                     │
+│  │ Transaction        │                                                     │
+│  │ Generator          │───┐                                                 │
+│  │ (20-50 events/sec) │   │                                                 │
+│  └────────────────────┘   │                                                 │
+│                           │                                                 │
+└───────────────────────────┼─────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           STREAMING LAYER                                   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌────────────────────┐    ┌────────────────────┐    ┌────────────────────┐ │
+│  │ Redpanda           │    │ Stream Processors  │    │ Dead Letter Queue  │ │
+│  │ (Kafka-compatible) │◄──▶│ (Faust/Kafka-Python)│───▶│ (Error Handling)   │ │
+│  │                    │    │                    │    │                    │ │
+│  │ Topics:            │    │ Features:          │    │ Features:          │ │
+│  │ - transactions     │    │ - Idempotency      │    │ - Error logging    │ │
+│  │ - dlq              │    │ - Schema validation│    │ - Retry logic      │ │
+│  │ - enriched         │    │ - DLQ support      │    │ - Alerting         │ │
+│  └────────────────────┘    │ - Metrics          │    └────────────────────┘ │
+│                            └─────────┬──────────┘                           │
+│                                      │                                      │
+│                                      ▼                                      │
+│                           ┌────────────────────┐                           │
+│                           │ PostgreSQL         │                           │
+│                           │ (Staging DB)       │                           │
+│                           │ Tables:            │                           │
+│                           │ - raw_events       │                           │
+│                           │ - dlq_messages     │                           │
+│                           └────────────────────┘                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            BATCH LAYER                                      │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌────────────────────┐    ┌────────────────────┐    ┌────────────────────┐ │
+│  │ Prefect            │    │ Batch Workflows    │    │ Data Quality       │ │
+│  │ Orchestrator       │◄──▶│                    │◄──▶│ Validation         │ │
+│  │                    │    │ - Daily aggregation│    │                    │ │
+│  │ Features:          │    │ - Reconciliation   │    │ - Schema checks    │ │
+│  │ - Scheduling       │    │ - Late data        │    │ - Anomaly detection│ │
+│  │ - Monitoring       │    │   handling         │    │ - Great Expectations│ │
+│  │ - Retries          │    └────────────────────┘    └────────────────────┘ │
+│  └────────────────────┘                                                     │
+│                           │                                                 │
+│                           ▼                                                 │
+│                ┌────────────────────┐                                       │
+│                │ PostgreSQL         │                                       │
+│                │ (Data Warehouse)   │                                       │
+│                │ Tables:            │                                       │
+│                │ - curated_trans... │                                       │
+│                │ - daily_metrics    │                                       │
+│                │ - fraud_signals    │                                       │
+│                │ - dim_users        │                                       │
+│                │ - dim_countries    │                                       │
+│                └────────────────────┘                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         VISUALIZATION & MONITORING                          │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌────────────────────┐    ┌────────────────────┐    ┌────────────────────┐ │
+│  │ Grafana            │    │ Streamlit          │    │ Prometheus         │ │
+│  │ Dashboards         │    │ Custom Dashboard   │◄──▶│ Metrics Collection │ │
+│  │                    │    │                    │    │                    │ │
+│  │ - Real-time        │    │ - Transaction      │    │ - Business metrics │ │
+│  │   throughput       │    │   visualization    │    │ - System metrics   │ │
+│  │ - Failed jobs      │    │ - Fraud detection  │    │ - Custom counters  │ │
+│  │ - DLQ counts       │    │ - User analytics   │    │                    │ │
+│  │ - Daily aggregates │    │                    │    │                    │ │
+│  └────────────────────┘    └────────────────────┘    └────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+KEY FEATURES IMPLEMENTED:
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  🔒 Idempotent writes        📊 Data lineage tracking                       │
+│  ⚖️  Exactly-once processing  🛡️  Schema evolution (v1 → v2)                │
+│  🔄 Back-pressure handling   📈 Real-time monitoring                        │
+│  🔁 Retry logic              📋 Data quality validation                     │
+│  📦 Partition strategies     🎯 Anomaly detection                          │
+│  🚨 Error handling          📐 Slowly changing dimensions                   │
+│  🔍 Observability           📐 Index optimization                           │
+└─────────────────────────────────────────────────────────────────────────────┘

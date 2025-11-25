@@ -1,0 +1,41 @@
+# Local Development Settings (for running dashboard outside Docker)
+
+# PostgreSQL Configuration
+database:
+  host: "localhost"
+  port: 5433
+  user: "demo"
+  password: "demo"
+  database: "warehouse"
+  connection_pool_size: 10
+
+# Redpanda/Kafka Configuration
+kafka:
+  bootstrap_servers: ["localhost:9094"]
+  topics:
+    transactions: "fintech-transactions"
+    dlq: "fintech-dlq"
+    enriched: "fintech-enriched"
+  consumer_groups:
+    main: "fintech-main-consumer"
+    dlq: "fintech-dlq-consumer"
+    reconciliation: "fintech-reconciliation-consumer"
+
+# Streaming Configuration
+streaming:
+  generator:
+    transactions_per_second: 30
+    batch_size: 10
+  consumer:
+    batch_size: 100
+    commit_interval: 5.0  # seconds
+    max_retry_attempts: 3
+
+# Batch Configuration
+batch:
+  prefect:
+    api_url: "http://localhost:4200/api"
+  schedules:
+    daily_aggregation: "0 1 * * *"  # 1 AM daily
+    hourly_reconciliation: "0 * * * *"  # Every hour
+    late_data_processing: "30 2 * * *"  # 2:30 AM daily

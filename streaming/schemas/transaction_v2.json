@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Fintech Transaction v2",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["payment.created"]
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "v2"
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "transaction_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user_id": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "currency_from": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "currency_to": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchange_rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "amount_original": {
+          "type": "number",
+          "minimum": 0
+        },
+        "amount_converted": {
+          "type": "number",
+          "minimum": 0
+        },
+        "payment_method": {
+          "type": "string",
+          "enum": ["credit_card", "debit_card", "paypal", "bank_transfer", "crypto", "apple_pay", "google_pay"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "failed", "pending", "refunded"]
+        },
+        "country": {
+          "type": "string"
+        },
+        "risk_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "device_type": {
+          "type": "string",
+          "enum": ["mobile", "desktop", "tablet"]
+        }
+      },
+      "required": [
+        "transaction_id",
+        "user_id",
+        "timestamp",
+        "currency_from",
+        "currency_to",
+        "exchange_rate",
+        "amount_original",
+        "amount_converted",
+        "payment_method",
+        "status",
+        "country"
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "producer_id": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "ip_address": {
+          "type": "string",
+          "format": "ipv4"
+        }
+      }
+    }
+  },
+  "required": [
+    "event_id",
+    "source",
+    "type",
+    "schema_version",
+    "payload"
+  ]
+}
